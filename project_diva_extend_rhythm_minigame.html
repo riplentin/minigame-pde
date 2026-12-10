@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>リズムゲーム // Project DIVA Extend - osu!mania Loader</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@700;800&family=Orbitron:wght@600;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        /* =====================================================================
+           1. PALETA DE COLORES PROJECT DIVA EXTEND (PSP, 2011)
+           ===================================================================== */
+        :root {
+            --ext-navy: #040b18;
+            --ext-cobalt: #081833;
+            --ext-cyan: #00f0ff;
+            --ext-cyan-soft: #7cf7ff;
+            --ext-magenta: #ff1e8a;
+            --ext-gold: #ffd43b;
+            --ext-green: #2ee88a;
+            --ext-red: #ff3b5c;
+            --hud-white: #f2f8ff;
+            --hud-ink: #081931;
+            --font-jp: 'M PLUS 1p', sans-serif;
+            --font-display: 'Orbitron', monospace;
+            --font-mono: 'Share Tech Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background:
+                radial-gradient(circle at 50% 25%, rgba(0, 240, 255, 0.16), transparent 58%),
+                radial-gradient(circle at 80% 80%, rgba(255, 30, 138, 0.14), transparent 52%),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+                var(--ext-navy);
+            background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px, 100% 100%;
+            color: #ffffff;
+            font-family: var(--font-jp);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+
+        /* Líneas de escaneo sutiles tipo pantalla PSP */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.14) 0px,
+                rgba(0, 0, 0, 0.14) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* =====================================================================
+           2. CONTENEDOR PRINCIPAL DEL MINIJUEGO
+           ===================================================================== */
+        .psp-frame {
+            width: 100%;
+            max-width: 780px;
+            background: rgba(5, 14, 30, 0.94);
+            border: 2px solid var(--ext-cyan);
+            box-shadow: 0 0 32px rgba(0, 240, 255, 0.28), inset 0 0 24px rgba(255, 30, 138, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* =====================================================================
+           3. ENCABEZADO SUPERIOR HUD ('リズムゲーム // FREE PLAY' + BATERÍA)
+           ===================================================================== */
+        .hud-header {
+            height: 44px;
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--ext-cyan);
+            background: linear-gradient(180deg, rgba(8, 24, 51, 0.98), rgba(5, 14, 30, 0.92));
+        }
+
+        .hud-slant-tag {
+            background: var(--hud-white);
+            color: var(--hud-ink);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 38px 0 14px;
+            clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .hud-slant-tag::after {
+            content: "";
+            position: absolute;
+            right: 10px;
+            top: 0;
+            width: 5px;
+            height: 100%;
+            background: var(--ext-magenta);
+            transform: skewX(-28deg);
+        }
+
+        .hud-slant-tag .jp-title {
+            font-weight: 800;
+            font-size: 0.98rem;
+            letter-spacing: 1px;
+        }
+
+        .hud-slant-tag .en-sub {
+            font-family: var(--font-display);
+            font-size: 0.62rem;
+            font-weight: 800;
+            color: var(--ext-magenta);
+        }
+
+        .hud-status-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-right: 14px;
+        }
+
+        .hud-badge {
+            font-family: var(--font-display);
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border: 1px solid rgba(0, 240, 255, 0.5);
+            background: rgba(0, 240, 255, 0.1);
+            color: var(--ext-cyan-soft);
+        }
+
+        .hud-badge.vp {
+            border-color: rgba(255, 212, 59, 0.6);
+            background: rgba(255, 212, 59, 0.12);
+            color: var(--ext-gold);
+        }
+
+        .hud-clock {
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            color: #ffffff;
+        }
+
+        /* Batería PSP con 3er segmento parpadeante */
+        .psp-battery {
+            width: 28px;
+            height: 14px;
+            border: 1.5px solid #ffffff;
+            padding: 2px;
+            display: flex;
+            gap: 2px;
+            position: relative;
+        }
+
+        .psp-battery::after {
+            content: "";
+            position: absolute;
+            right: -4px;
+            top: 3px;
+            width: 2.5px;
+            height: 5px;
+            background: #ffffff;
+        }
+
+        .bat-cell {
+            flex: 1;
+            background: var(--ext-cyan);
+        }
+
+        .bat-cell:last-child {
+            animation: batBlink 1.3s infinite ease-in-out;
+        }
+
+        @keyframes batBlink {
+            0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--ext-cyan); }
+            50% { opacity: 0.15; box-shadow: none; }
+        }
+
+        /* =====================================================================
+           4. PANEL DE SELECCIÓN DE CANCIÓN / BEATMAP (.OSU / .JSON / PRESET)
+           ===================================================================== */
+        .loader-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 14px;
+            background: rgba(8, 22, 46, 0.9);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.35);
+        }
+
+        .preset-group, .upload-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .extend-select {
+            background: #040b18;
+            color: #ffffff;
+            border: 1px solid var(--ext-cyan);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            padding: 5px 9px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Etiqueta de BPM fijo (sin deslizador manual) */
+        .bpm-fixed-pill {
+            font-family: var(--font-display);
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(90deg, rgba(255, 30, 138, 0.28), rgba(0, 240, 255, 0.22));
+            border: 1px solid var(--ext-magenta);
+            padding: 5px 10px;
+            letter-spacing: 0.8px;
+        }
+
+        .file-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(0, 240, 255, 0.14);
+            border: 1px solid var(--ext-cyan);
+            color: var(--ext-cyan-soft);
+            font-family: var(--font-display);
+            font-size: 0.66rem;
+            font-weight: 700;
+            padding: 6px 10px;
+            cursor: pointer;
+            transition: 0.16s;
+        }
+
+        .file-btn:hover {
+            background: var(--ext-cyan);
+            color: #040b18;
+        }
+
+        .file-btn.loaded {
+            border-color: var(--ext-green);
+            background: rgba(46, 232, 138, 0.18);
+            color: #9effcc;
+        }
+
+        .hidden-input {
+            display: none;
+        }
+
+        /* Barra de telemetría del mapa cargado */
+        .map-info-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 14px;
+            background: rgba(4, 11, 24, 0.95);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: var(--ext-cyan-soft);
+        }
+
+        /* =====================================================================
+           5. TELEMETRÍA EN PARTIDA: SCORE, COMBO Y GROOVE GAUGE
+           ===================================================================== */
+        .score-strip {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.6fr;
+            gap: 10px;
+            padding: 8px 14px;
+            background: rgba(6, 17, 36, 0.9);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+        }
+
+        .metric-box {
+            background: rgba(4, 11, 24, 0.8);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            padding: 5px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .metric-label {
+            font-family: var(--font-display);
+            font-size: 0.6rem;
+            color: rgba(124, 247, 255, 0.75);
+            letter-spacing: 1px;
+        }
+
+        .metric-val {
+            font-family: var(--font-display);
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #ffffff;
+        }
+
+        .groove-track {
+            width: 100%;
+            height: 11px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--ext-cyan);
+            margin-top: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .groove-fill {
+            height: 100%;
+            width: 50%;
+            background: linear-gradient(90deg, #00f0ff 0%, #2ee88a 65%, #ff1e8a 100%);
+            box-shadow: 0 0 10px var(--ext-cyan);
+            transition: width 0.12s ease-out;
+        }
+
+        /* =====================================================================
+           6. ESCENARIO DE JUEGO (CANVAS 4 CARRILES + BOTONES PLAYSTATION)
+           ===================================================================== */
+        .stage-container {
+            position: relative;
+            width: 100%;
+            height: 390px;
+            background: radial-gradient(circle at 50% 85%, rgba(0, 240, 255, 0.12), rgba(4, 11, 24, 0.98) 70%);
+            overflow: hidden;
+        }
+
+        #rhythm-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Fila inferior de botones táctiles / teclado */
+        .lane-pads-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 10px 14px;
+            background: rgba(6, 17, 36, 0.98);
+            border-top: 1.5px solid var(--ext-cyan);
+        }
+
+        .lane-pad-btn {
+            background: rgba(10, 27, 54, 0.9);
+            border: 1.5px solid rgba(0, 240, 255, 0.45);
+            color: #ffffff;
+            padding: 8px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            cursor: pointer;
+            transition: transform 0.06s, background 0.08s, box-shadow 0.08s;
+        }
+
+        .lane-pad-btn.active-hit {
+            transform: scale(0.95);
+            background: rgba(0, 240, 255, 0.28);
+            border-color: #ffffff;
+            box-shadow: 0 0 16px var(--ext-cyan);
+        }
+
+        .lane-pad-btn .key-hint {
+            font-family: var(--font-display);
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: var(--ext-cyan-soft);
+        }
+
+        /* =====================================================================
+           7. OVERLAY DE INICIO Y PANTALLA DE RESULTADOS FINAL
+           ===================================================================== */
+        .stage-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 11, 24, 0.86);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            z-index: 20;
+        }
+
+        .stage-overlay.hidden {
+            display: none;
+        }
+
+        .overlay-card {
+            width: 100%;
+            max-width: 470px;
+            background: rgba(8, 24, 51, 0.96);
+            border: 1.5px solid var(--ext-cyan);
+            box-shadow: 0 0 28px rgba(0, 240, 255, 0.35);
+            padding: 20px;
+        }
+
+        .overlay-title {
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: var(--ext-cyan);
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        .overlay-sub {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            color: #dceeff;
+            margin-bottom: 14px;
+            line-height: 1.5;
+        }
+
+        .rank-stamp {
+            display: inline-block;
+            font-family: var(--font-display);
+            font-size: 1.35rem;
+            font-weight: 900;
+            padding: 4px 18px;
+            margin-bottom: 12px;
+            background: linear-gradient(90deg, var(--ext-magenta), var(--ext-gold));
+            color: #040b18;
+            letter-spacing: 2px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-bottom: 16px;
+            text-align: left;
+            font-family: var(--font-mono);
+            font-size: 0.84rem;
+            background: rgba(4, 11, 24, 0.85);
+            padding: 10px 14px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+        }
+
+        .primary-action-btn {
+            background: linear-gradient(90deg, var(--ext-magenta), #c9126a);
+            border: 1.5px solid #ffffff;
+            color: #ffffff;
+            font-family: var(--font-display);
+            font-size: 0.85rem;
+            font-weight: 800;
+            padding: 10px 26px;
+            cursor: pointer;
+            letter-spacing: 1.5px;
+            box-shadow: 0 0 18px rgba(255, 30, 138, 0.55);
+            transition: 0.16s;
+        }
+
+        .primary-action-btn:hover {
+            transform: scale(1.04);
+            background: var(--ext-cyan);
+            color: #040b18;
+            box-shadow: 0 0 22px var(--ext-cyan);
+        }
+
+        @media (max-width: 600px) {
+            .score-strip {
+                grid-template-columns: 1fr 1fr;
+            }
+            .score-strip .metric-box:last-child {
+                grid-column: span 2;
+            }
+            .stage-container {
+                height: 330px;
+            }
+            .hud-badge.vp {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="psp-frame">
+        <!-- =================================================================
+             1. ENCABEZADO HUD SUPERIOR
+             ================================================================= -->
+        <header class="hud-header">
+            <div class="hud-slant-tag">
+                <span class="jp-title">リズムゲーム</span>
+                <span class="en-sub">EXTEND // FREE PLAY</span>
+            </div>
+
+            <div class="hud-status-right">
+                <span class="hud-badge vp" id="vp-badge">39,390 VP</span>
+                <button class="hud-badge" id="sfx-toggle-btn" style="cursor:pointer;">SFX: ON</button>
+                <span class="hud-clock" id="hud-clock">00:00</span>
+                <div class="psp-battery" title="Batería PSP">
+                    <div class="bat-cell"></div>
+                    <div class="bat-cell"></div>
+                    <div class="bat-cell"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- =================================================================
+             2. CONTROLES DE CANCIÓN / BEATMAP (PRESET + CARGA .MP3/.OSU/.JSON)
+             ================================================================= -->
+        <div class="loader-toolbar">
+            <div class="preset-group">
+                <select id="song-preset-select" class="extend-select" aria-label="Seleccionar canción preconfigurada">
+                    <option value="0">01. Extend Electric Pulse (136 BPM)</option>
+                    <option value="1">02. Cybernetic Starlight (152 BPM)</option>
+                </select>
+
+                <!-- Muestra únicamente el BPM fijo de la canción/beatmap cargado -->
+                <span class="bpm-fixed-pill" id="fixed-bpm-display">BPM: 136</span>
+            </div>
+
+            <div class="upload-group">
+                <!-- Cargar canción local (.mp3, .ogg, .wav) -->
+                <label class="file-btn" id="audio-upload-label" title="Cargar archivo de audio (.mp3, .ogg, .wav)">
+                    <span>♫ AUDIO (.MP3/.OGG)</span>
+                    <input type="file" id="audio-file-input" class="hidden-input" accept="audio/*">
+                </label>
+
+                <!-- Cargar mapeo estilo osu!mania (.osu) o JSON (.json) -->
+                <label class="file-btn" id="map-upload-label" title="Cargar archivo de mapeo osu!mania (.osu) o (.json)">
+                    <span>◈ MAP (.OSU/.JSON)</span>
+                    <input type="file" id="map-file-input" class="hidden-input" accept=".osu,.json,.txt">
+                </label>
+            </div>
+        </div>
+
+        <!-- Información del beatmap y fuente de audio actual -->
+        <div class="map-info-strip">
+            <span id="map-title-readout">TRACK: Extend Electric Pulse // 32 NOTAS</span>
+            <span id="audio-source-readout">AUDIO: BUILT-IN SYNTH</span>
+        </div>
+
+        <!-- =================================================================
+             3. SCORE, COMBO Y GROOVE GAUGE
+             ================================================================= -->
+        <div class="score-strip">
+            <div class="metric-box">
+                <span class="metric-label">SCORE</span>
+                <span class="metric-val" id="score-display">000000</span>
+            </div>
+            <div class="metric-box">
+                <span class="metric-label">COMBO</span>
+                <span class="metric-val" id="combo-display">0</span>
+            </div>
+            <div class="metric-box">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="metric-label">GROOVE GAUGE</span>
+                    <span class="metric-label" id="groove-pct-label" style="color:#ffffff;">50%</span>
+                </div>
+                <div class="groove-track">
+                    <div class="groove-fill" id="groove-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             4. ESCENARIO DE 4 CARRILES + OVERLAY DE INICIO/RESULTADOS
+             ================================================================= -->
+        <div class="stage-container">
+            <canvas id="rhythm-canvas"></canvas>
+
+            <div class="stage-overlay" id="stage-overlay">
+                <div class="overlay-card">
+                    <div class="rank-stamp" id="overlay-rank" style="display:none;">EXCELLENT</div>
+                    <h2 class="overlay-title" id="overlay-title">PROJECT DIVA EXTEND</h2>
+                    <p class="overlay-sub" id="overlay-sub">
+                        Presiona <strong>D, F, J, K</strong> o toca los carriles cuando los íconos PlayStation crucen la línea.<br>
+                        Puedes cargar tu propio archivo <strong>.mp3</strong> y tu beatmap <strong>.osu</strong> (4K) arriba.
+                    </p>
+
+                    <div class="results-grid" id="results-grid" style="display:none;">
+                        <div>COOL: <strong style="color:var(--ext-cyan);" id="res-cool">0</strong></div>
+                        <div>GOOD: <strong style="color:var(--ext-green);" id="res-good">0</strong></div>
+                        <div>SAFE: <strong style="color:var(--ext-gold);" id="res-safe">0</strong></div>
+                        <div>MISS: <strong style="color:var(--ext-red);" id="res-miss">0</strong></div>
+                        <div>MAX COMBO: <strong id="res-combo">0</strong></div>
+                        <div>SCORE: <strong id="res-score">0</strong></div>
+                    </div>
+
+                    <button class="primary-action-btn" id="start-retry-btn">PLAY / START</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             5. BOTONES PLAYSTATION INFERIORES (TÁCTILES / CLIC / TECLADO)
+             ================================================================= -->
+        <div class="lane-pads-bar">
+            <button class="lane-pad-btn" data-lane="0" aria-label="Triángulo (Tecla D)">
+                <svg width="24" height="24" viewBox="0 0 24 24">
+                    <polygon points="12,3 22,20 2,20" fill="none" stroke="#2ee88a" stroke-width="2.5"/>
+                </svg>
+                <span class="key-hint">D</span>
+            </button>
+            <button class="lane-pad-btn" data-lane="1" aria-label="Cuadrado (Tecla F)">
+                <svg width="24" height="24" viewBox="0 0 24 24">
+                    <rect x="4" y="4" width="16" height="16" fill="none" stroke="#ff66b2" stroke-width="2.5"/>
+                </svg>
+                <span class="key-hint">F</span>
+            </button>
+            <button class="lane-pad-btn" data-lane="2" aria-label="Equis (Tecla J)">
+                <svg width="24" height="24" viewBox="0 0 24 24">
+                    <line x1="5" y1="5" x2="19" y2="19" stroke="#38b6ff" stroke-width="2.6" stroke-linecap="round"/>
+                    <line x1="19" y1="5" x2="5" y2="19" stroke="#38b6ff" stroke-width="2.6" stroke-linecap="round"/>
+                </svg>
+                <span class="key-hint">J</span>
+            </button>
+            <button class="lane-pad-btn" data-lane="3" aria-label="Círculo (Tecla K)">
+                <svg width="24" height="24" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff4d6d" stroke-width="2.5"/>
+                </svg>
+                <span class="key-hint">K</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Elemento HTML5 Audio oculto para reproducir canciones cargadas (.mp3/.ogg) o URLs -->
+    <audio id="song-audio-element" preload="auto"></audio>
+
+    <script>
+        /* =====================================================================
+           1. CONFIGURACIÓN DE CANCIONES Y MAPEOS EN EL CÓDIGO (BPM FIJO)
+           Puedes editar o agregar tus propias canciones aquí con su URL de MP3
+           en Nekoweb y su array de notas [{ timeMs, lane }].
+           ===================================================================== */
+        function generatePatternNotes(bpm, count, stepBeats = 1, startDelayMs = 1800) {
+            const beatMs = 60000 / bpm;
+            const pattern = [0, 1, 2, 3, 2, 1, 0, 3, 1, 2, 0, 2, 3, 1, 3, 0];
+            const list = [];
+            for (let i = 0; i < count; i++) {
+                list.push({
+                    timeMs: Math.round(startDelayMs + i * beatMs * stepBeats),
+                    lane: pattern[i % pattern.length]
+                });
+            }
+            return list;
+        }
+
+        const BUILTIN_SONGS = [
+            {
+                id: 'extend-pulse',
+                title: 'Extend Electric Pulse',
+                artist: 'DIVA Sound Team',
+                bpm: 136,
+                audioUrl: '', // Opcional: pon aquí 'tu-cancion.mp3' si la subes a Nekoweb
+                offsetMs: 0,
+                notes: generatePatternNotes(136, 36, 1, 1800)
+            },
+            {
+                id: 'cyber-starlight',
+                title: 'Cybernetic Starlight',
+                artist: 'Extend Synth Lab',
+                bpm: 152,
+                audioUrl: '',
+                offsetMs: 0,
+                notes: generatePatternNotes(152, 48, 0.75, 1600)
+            }
+        ];
+
+        /* =====================================================================
+           2. PARSER DE ARCHIVOS ESTILO OSU!MANIA (.OSU) Y BEATMAPS (.JSON)
+           ===================================================================== */
+        function parseOsuBeatmap(rawText, fallbackName = 'Custom .osu Map') {
+            const lines = rawText.split(/\r?\n/);
+            let section = '';
+            let title = fallbackName;
+            let artist = 'Unknown Artist';
+            let detectedBpm = 128;
+            let bpmFound = false;
+            const notes = [];
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || line.startsWith('//')) continue;
+
+                if (line.startsWith('[') && line.endsWith(']')) {
+                    section = line;
+                    continue;
+                }
+
+                if (section === '[Metadata]') {
+                    if (line.startsWith('Title:')) title = line.slice(6).trim() || title;
+                    else if (line.startsWith('Artist:')) artist = line.slice(7).trim() || artist;
+                } else if (section === '[TimingPoints]' && !bpmFound) {
+                    const parts = line.split(',');
+                    if (parts.length >= 2) {
+                        const beatLength = parseFloat(parts[1]);
+                        const uninherited = parts.length >= 7 ? parseInt(parts[6], 10) : 1;
+                        if (beatLength > 0 && uninherited !== 0) {
+                            detectedBpm = Math.round(60000 / beatLength);
+                            bpmFound = true;
+                        }
+                    }
+                } else if (section === '[HitObjects]') {
+                    const parts = line.split(',');
+                    if (parts.length >= 3) {
+                        const x = parseFloat(parts[0]);
+                        const timeMs = parseFloat(parts[2]);
+                        if (!Number.isNaN(x) && !Number.isNaN(timeMs)) {
+                            const lane = Math.min(3, Math.max(0, Math.floor((x * 4) / 512)));
+                            notes.push({ timeMs: Math.round(timeMs), lane });
+                        }
+                    }
+                }
+            }
+
+            notes.sort((a, b) => a.timeMs - b.timeMs);
+            return {
+                title,
+                artist,
+                bpm: detectedBpm,
+                offsetMs: 0,
+                notes
+            };
+        }
+
+        function parseJsonBeatmap(rawText, fallbackName = 'Custom JSON Map') {
+            const data = JSON.parse(rawText);
+            const bpm = Number(data.bpm) > 0 ? Math.round(Number(data.bpm)) : 128;
+            const offsetMs = Number(data.offsetMs) || 0;
+            const rawNotes = Array.isArray(data.notes) ? data.notes : [];
+            const notes = rawNotes
+                .map(n => ({
+                    timeMs: Math.round(Number(n.timeMs ?? n.time ?? 0) + offsetMs),
+                    lane: Math.min(3, Math.max(0, Math.floor(Number(n.lane ?? 0))))
+                }))
+                .filter(n => !Number.isNaN(n.timeMs))
+                .sort((a, b) => a.timeMs - b.timeMs);
+
+            return {
+                title: data.title || fallbackName,
+                artist: data.artist || 'Custom Chart',
+                bpm,
+                offsetMs,
+                notes
+            };
+        }
+
+        /* =====================================================================
+           3. MOTOR DE SONIDO WEB AUDIO API (COOL ARPEGGIO, HIT, MISS Y SYNTH)
+           ===================================================================== */
+        let audioCtx = null;
+        let sfxEnabled = true;
+
+        function ensureAudioContext() {
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (Ctx) audioCtx = new Ctx();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        function playJudgmentSound(judgment, lane = 0) {
+            if (!sfxEnabled) return;
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (judgment === 'COOL') {
+                    // Arpegio cristalino especial de 3 notas al lograr COOL
+                    const freqs = [1318.51, 1661.22, 2093.00];
+                    freqs.forEach((f, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.032);
+                        gain.gain.setValueAtTime(0.085, now + idx * 0.032);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.032 + 0.14);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.032);
+                        osc.stop(now + idx * 0.032 + 0.15);
+                    });
+                } else if (judgment === 'GOOD' || judgment === 'SAFE') {
+                    const baseFreq = [880, 987.77, 1046.5, 1174.66][lane] || 987.77;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseFreq, now);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.095);
+                } else if (judgment === 'MISS') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(165, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+                    gain.gain.setValueAtTime(0.075, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                }
+            } catch (e) {}
+        }
+
+        function playSynthBeatTick(beatIndex) {
+            if (!sfxEnabled) return;
+            try {
+                ensureAudioContext();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const scale = [261.63, 329.63, 392.00, 493.88, 523.25, 392.00, 329.63, 293.66];
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = beatIndex % 4 === 0 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(scale[beatIndex % scale.length], now);
+                gain.gain.setValueAtTime(beatIndex % 4 === 0 ? 0.045 : 0.025, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } catch (e) {}
+        }
+
+        /* =====================================================================
+           4. ESTADO DEL JUEGO, PARTÍCULAS Y RENDERIZADO CANVAS
+           ===================================================================== */
+        const canvas = document.getElementById('rhythm-canvas');
+        const ctx = canvas.getContext('2d');
+        const audioEl = document.getElementById('song-audio-element');
+
+        const LANE_COLORS = ['#2ee88a', '#ff66b2', '#38b6ff', '#ff4d6d'];
+        const COOL_MS = 48;
+        const GOOD_MS = 98;
+        const SAFE_MS = 145;
+        const MISS_CUTOFF_MS = 160;
+        const APPROACH_MS = 1350; // Tiempo que tarda una nota en caer hasta la línea
+
+        let activeBeatmap = { ...BUILTIN_SONGS[0], notes: [...BUILTIN_SONGS[0].notes] };
+        let customAudioObjectUrl = null;
+        let hasExternalAudio = false;
+
+        let isPlaying = false;
+        let rafId = null;
+        let lastFramePerf = 0;
+        let songElapsedMs = 0;
+        let lastSynthBeat = -1;
+        let vpTotal = 39390;
+
+        let runtimeNotes = [];
+        let sparkles = [];
+        let hitRings = [];
+        let popups = [];
+        let laneFlashes = [0, 0, 0, 0];
+
+        let stats = {
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            groove: 50,
+            cool: 0,
+            good: 0,
+            safe: 0,
+            miss: 0
+        };
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function refreshMapHeader() {
+            document.getElementById('fixed-bpm-display').textContent = `BPM: ${activeBeatmap.bpm}`;
+            document.getElementById('map-title-readout').textContent =
+                `TRACK: ${activeBeatmap.title} (${activeBeatmap.artist}) // ${activeBeatmap.notes.length} NOTAS`;
+            document.getElementById('audio-source-readout').textContent =
+                hasExternalAudio ? 'AUDIO: ARCHIVO CARGADO' : 'AUDIO: BUILT-IN SYNTH';
+        }
+
+        function updateScoreHud() {
+            document.getElementById('score-display').textContent = String(stats.score).padStart(6, '0');
+            document.getElementById('combo-display').textContent = String(stats.combo);
+            const g = Math.max(0, Math.min(100, Math.round(stats.groove)));
+            document.getElementById('groove-fill').style.width = `${g}%`;
+            document.getElementById('groove-pct-label').textContent = `${g}%`;
+        }
+
+        function spawnSparkles(x, y, color, count, isCool) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = isCool ? 2.4 + Math.random() * 3.8 : 1.5 + Math.random() * 2.4;
+                sparkles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 0.8,
+                    size: isCool ? 4.5 + Math.random() * 3.5 : 3 + Math.random() * 2,
+                    alpha: 1,
+                    color: i % 2 === 0 ? color : '#ffffff',
+                    isStar: isCool
+                });
+            }
+            hitRings.push({ x, y, radius: 14, alpha: 1, color });
+        }
+
+        function registerJudgment(judgment, lane, x, y) {
+            if (judgment === 'COOL') {
+                stats.cool++;
+                stats.combo++;
+                stats.score += 300 + stats.combo * 10;
+                stats.groove = Math.min(100, stats.groove + 3.2);
+                spawnSparkles(x, y, '#00f0ff', 16, true);
+                popups.push({ text: 'COOL!!', x, y: y - 24, color: '#00f0ff', alpha: 1 });
+            } else if (judgment === 'GOOD') {
+                stats.good++;
+                stats.combo++;
+                stats.score += 180 + stats.combo * 5;
+                stats.groove = Math.min(100, stats.groove + 1.8);
+                spawnSparkles(x, y, '#2ee88a', 9, false);
+                popups.push({ text: 'GOOD', x, y: y - 24, color: '#2ee88a', alpha: 1 });
+            } else if (judgment === 'SAFE') {
+                stats.safe++;
+                stats.combo = 0;
+                stats.score += 70;
+                stats.groove = Math.max(0, stats.groove - 1);
+                spawnSparkles(x, y, '#ffd43b', 5, false);
+                popups.push({ text: 'SAFE', x, y: y - 24, color: '#ffd43b', alpha: 1 });
+            } else {
+                stats.miss++;
+                stats.combo = 0;
+                stats.groove = Math.max(0, stats.groove - 6);
+                popups.push({ text: 'MISS', x, y: y - 20, color: '#ff3b5c', alpha: 1 });
+            }
+
+            if (stats.combo > stats.maxCombo) stats.maxCombo = stats.combo;
+            playJudgmentSound(judgment, lane);
+            updateScoreHud();
+        }
+
+        function triggerLaneInput(lane) {
+            ensureAudioContext();
+            laneFlashes[lane] = 1;
+
+            const padBtn = document.querySelector(`.lane-pad-btn[data-lane="${lane}"]`);
+            if (padBtn) {
+                padBtn.classList.add('active-hit');
+                setTimeout(() => padBtn.classList.remove('active-hit'), 95);
+            }
+
+            if (!isPlaying) return;
+
+            const w = canvas.parentElement.clientWidth;
+            const h = canvas.parentElement.clientHeight;
+            const laneW = w / 4;
+            const x = laneW * lane + laneW / 2;
+            const receptorY = h - 46;
+
+            // Busca la nota más cercana sin golpear en este carril
+            let target = null;
+            let bestDiff = Infinity;
+            for (const note of runtimeNotes) {
+                if (note.judged || note.lane !== lane) continue;
+                const diff = Math.abs(note.timeMs - songElapsedMs);
+                if (diff <= SAFE_MS && diff < bestDiff) {
+                    bestDiff = diff;
+                    target = note;
+                }
+            }
+
+            if (target) {
+                target.judged = true;
+                if (bestDiff <= COOL_MS) registerJudgment('COOL', lane, x, receptorY);
+                else if (bestDiff <= GOOD_MS) registerJudgment('GOOD', lane, x, receptorY);
+                else registerJudgment('SAFE', lane, x, receptorY);
+            }
+        }
+
+        function drawPlayStationSymbol(lane, x, y, radius, filled = true) {
+            const color = LANE_COLORS[lane];
+            ctx.save();
+            ctx.translate(x, y);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fillStyle = filled ? 'rgba(6, 18, 38, 0.94)' : 'rgba(6, 18, 38, 0.45)';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = filled ? color : 'rgba(255,255,255,0.35)';
+            ctx.stroke();
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            const r = radius * 0.52;
+
+            if (lane === 0) {
+                ctx.beginPath();
+                ctx.moveTo(0, -r);
+                ctx.lineTo(r * 0.92, r * 0.78);
+                ctx.lineTo(-r * 0.92, r * 0.78);
+                ctx.closePath();
+                ctx.stroke();
+            } else if (lane === 1) {
+                ctx.strokeRect(-r * 0.75, -r * 0.75, r * 1.5, r * 1.5);
+            } else if (lane === 2) {
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.72, -r * 0.72);
+                ctx.lineTo(r * 0.72, r * 0.72);
+                ctx.moveTo(r * 0.72, -r * 0.72);
+                ctx.lineTo(-r * 0.72, r * 0.72);
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function drawSparkleStar(sp) {
+            ctx.save();
+            ctx.translate(sp.x, sp.y);
+            ctx.globalAlpha = Math.max(0, sp.alpha);
+            ctx.fillStyle = sp.color;
+            ctx.shadowColor = sp.color;
+            ctx.shadowBlur = 8;
+
+            const s = sp.size;
+            ctx.beginPath();
+            if (sp.isStar) {
+                ctx.moveTo(0, -s * 1.5);
+                ctx.lineTo(s * 0.35, -s * 0.35);
+                ctx.lineTo(s * 1.5, 0);
+                ctx.lineTo(s * 0.35, s * 0.35);
+                ctx.lineTo(0, s * 1.5);
+                ctx.lineTo(-s * 0.35, s * 0.35);
+                ctx.lineTo(-s * 1.5, 0);
+                ctx.lineTo(-s * 0.35, -s * 0.35);
+            } else {
+                ctx.arc(0, 0, s * 0.7, 0, Math.PI * 2);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function startRound() {
+            ensureAudioContext();
+            if (rafId) cancelAnimationFrame(rafId);
+
+            stats = { score: 0, combo: 0, maxCombo: 0, groove: 50, cool: 0, good: 0, safe: 0, miss: 0 };
+            updateScoreHud();
+
+            runtimeNotes = activeBeatmap.notes.map(n => ({
+                timeMs: n.timeMs,
+                lane: n.lane,
+                judged: false
+            }));
+
+            sparkles = [];
+            hitRings = [];
+            popups = [];
+            laneFlashes = [0, 0, 0, 0];
+            songElapsedMs = 0;
+            lastSynthBeat = -1;
+            isPlaying = true;
+
+            document.getElementById('stage-overlay').classList.add('hidden');
+
+            if (hasExternalAudio) {
+                audioEl.currentTime = 0;
+                audioEl.play().catch(() => {
+                    hasExternalAudio = false;
+                    refreshMapHeader();
+                });
+            }
+
+            lastFramePerf = performance.now();
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        function finishRound() {
+            isPlaying = false;
+            if (hasExternalAudio) {
+                audioEl.pause();
+            }
+
+            const total = stats.cool + stats.good + stats.safe + stats.miss;
+            const acc = total > 0 ? ((stats.cool + stats.good * 0.75 + stats.safe * 0.4) / total) * 100 : 0;
+
+            let rank = 'STANDARD';
+            if (stats.miss === 0 && stats.safe === 0 && total > 0) rank = 'PERFECT';
+            else if (acc >= 88) rank = 'EXCELLENT';
+            else if (acc >= 72) rank = 'GREAT';
+            else if (acc < 45) rank = 'MISSTAKE';
+
+            vpTotal += Math.round(stats.score / 25);
+            document.getElementById('vp-badge').textContent = `${vpTotal.toLocaleString()} VP`;
+
+            const rankEl = document.getElementById('overlay-rank');
+            rankEl.style.display = 'inline-block';
+            rankEl.textContent = rank;
+
+            document.getElementById('overlay-title').textContent = `${activeBeatmap.title} // CLEAR`;
+            document.getElementById('overlay-sub').textContent = `Precisión total: ${acc.toFixed(1)}% · BPM fijo: ${activeBeatmap.bpm}`;
+
+            document.getElementById('res-cool').textContent = stats.cool;
+            document.getElementById('res-good').textContent = stats.good;
+            document.getElementById('res-safe').textContent = stats.safe;
+            document.getElementById('res-miss').textContent = stats.miss;
+            document.getElementById('res-combo').textContent = stats.maxCombo;
+            document.getElementById('res-score').textContent = stats.score;
+            document.getElementById('results-grid').style.display = 'grid';
+
+            document.getElementById('start-retry-btn').textContent = 'RETRY';
+            document.getElementById('stage-overlay').classList.remove('hidden');
+        }
+
+        function gameLoop(nowPerf) {
+            if (!isPlaying) return;
+
+            const rawDt = (nowPerf - lastFramePerf) / 1000;
+            lastFramePerf = nowPerf;
+            const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+            if (hasExternalAudio && !audioEl.paused) {
+                songElapsedMs = audioEl.currentTime * 1000;
+            } else {
+                songElapsedMs += dt * 1000;
+                const beatMs = 60000 / activeBeatmap.bpm;
+                const currentBeat = Math.floor(songElapsedMs / beatMs);
+                if (currentBeat > lastSynthBeat) {
+                    lastSynthBeat = currentBeat;
+                    playSynthBeatTick(currentBeat);
+                }
+            }
+
+            const w = canvas.parentElement.clientWidth;
+            const h = canvas.parentElement.clientHeight;
+            const laneW = w / 4;
+            const receptorY = h - 46;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Dibujar carriles y destellos de pulsación
+            for (let i = 0; i < 4; i++) {
+                const x0 = i * laneW;
+                if (laneFlashes[i] > 0.01) {
+                    const grad = ctx.createLinearGradient(0, 0, 0, h);
+                    grad.addColorStop(0, 'rgba(0, 240, 255, 0)');
+                    grad.addColorStop(1, `rgba(0, 240, 255, ${laneFlashes[i] * 0.25})`);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x0, 0, laneW, h);
+                    laneFlashes[i] = Math.max(0, laneFlashes[i] - dt * 6);
+                }
+
+                ctx.strokeStyle = 'rgba(0, 240, 255, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x0, 0);
+                ctx.lineTo(x0, h);
+                ctx.stroke();
+
+                drawPlayStationSymbol(i, x0 + laneW / 2, receptorY, 22, false);
+            }
+
+            // Línea horizontal del receptor
+            ctx.strokeStyle = 'rgba(0, 240, 255, 0.7)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, receptorY);
+            ctx.lineTo(w, receptorY);
+            ctx.stroke();
+
+            // 2. Actualizar notas y detectar MISS automático al pasar sin clic
+            let pendingCount = 0;
+            for (const note of runtimeNotes) {
+                if (note.judged) continue;
+
+                const timeUntilHit = note.timeMs - songElapsedMs;
+                if (timeUntilHit < -MISS_CUTOFF_MS) {
+                    note.judged = true;
+                    const missX = laneW * note.lane + laneW / 2;
+                    registerJudgment('MISS', note.lane, missX, receptorY);
+                    continue;
+                }
+
+                pendingCount++;
+                if (timeUntilHit <= APPROACH_MS) {
+                    const progress = 1 - timeUntilHit / APPROACH_MS;
+                    const y = -24 + progress * (receptorY + 24);
+                    const x = laneW * note.lane + laneW / 2;
+                    drawPlayStationSymbol(note.lane, x, y, 21, true);
+                }
+            }
+
+            // 3. Dibujar ondas de impacto y destellitos
+            for (let i = hitRings.length - 1; i >= 0; i--) {
+                const ring = hitRings[i];
+                ring.radius += dt * 130;
+                ring.alpha -= dt * 3.2;
+                if (ring.alpha <= 0) {
+                    hitRings.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = ring.color;
+                ctx.globalAlpha = ring.alpha;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+                const sp = sparkles[i];
+                sp.x += sp.vx * (dt * 60);
+                sp.y += sp.vy * (dt * 60);
+                sp.vy += 0.08 * (dt * 60);
+                sp.alpha -= dt * 2.4;
+                if (sp.alpha <= 0) {
+                    sparkles.splice(i, 1);
+                    continue;
+                }
+                drawSparkleStar(sp);
+            }
+
+            for (let i = popups.length - 1; i >= 0; i--) {
+                const p = popups[i];
+                p.y -= dt * 36;
+                p.alpha -= dt * 2.1;
+                if (p.alpha <= 0) {
+                    popups.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.font = '900 15px Orbitron, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.fillText(p.text, p.x, p.y);
+                ctx.restore();
+            }
+
+            // Comprobar fin de canción
+            const audioEnded = hasExternalAudio && audioEl.ended;
+            if (pendingCount === 0 && (audioEnded || !hasExternalAudio || songElapsedMs > 1500)) {
+                setTimeout(finishRound, 450);
+                return;
+            }
+
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        /* =====================================================================
+           5. EVENTOS DE ARCHIVOS (.MP3/.OGG Y .OSU/.JSON), TECLADO Y TOQUE
+           ===================================================================== */
+        document.getElementById('song-preset-select').addEventListener('change', (e) => {
+            const idx = Number(e.target.value) || 0;
+            const chosen = BUILTIN_SONGS[idx];
+            activeBeatmap = { ...chosen, notes: [...chosen.notes] };
+
+            if (chosen.audioUrl) {
+                audioEl.src = chosen.audioUrl;
+                hasExternalAudio = true;
+            } else if (!customAudioObjectUrl) {
+                audioEl.removeAttribute('src');
+                hasExternalAudio = false;
+            }
+            refreshMapHeader();
+        });
+
+        document.getElementById('audio-file-input').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (customAudioObjectUrl) URL.revokeObjectURL(customAudioObjectUrl);
+            customAudioObjectUrl = URL.createObjectURL(file);
+            audioEl.src = customAudioObjectUrl;
+            hasExternalAudio = true;
+
+            const lbl = document.getElementById('audio-upload-label');
+            lbl.classList.add('loaded');
+            lbl.querySelector('span').textContent = `♫ ${file.name.slice(0, 16)}`;
+            refreshMapHeader();
+        });
+
+        document.getElementById('map-file-input').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const text = String(ev.target.result || '');
+                    const parsed = file.name.toLowerCase().endsWith('.json')
+                        ? parseJsonBeatmap(text, file.name)
+                        : parseOsuBeatmap(text, file.name);
+
+                    if (parsed.notes.length === 0) return;
+                    activeBeatmap = parsed;
+
+                    const lbl = document.getElementById('map-upload-label');
+                    lbl.classList.add('loaded');
+                    lbl.querySelector('span').textContent = `◈ ${parsed.title.slice(0, 16)}`;
+                    refreshMapHeader();
+                } catch (err) {}
+            };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('start-retry-btn').addEventListener('click', startRound);
+
+        document.getElementById('sfx-toggle-btn').addEventListener('click', (e) => {
+            sfxEnabled = !sfxEnabled;
+            e.target.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+        });
+
+        const KEY_LANE_MAP = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+        const heldKeys = new Set();
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code in KEY_LANE_MAP && !heldKeys.has(e.code)) {
+                e.preventDefault();
+                heldKeys.add(e.code);
+                triggerLaneInput(KEY_LANE_MAP[e.code]);
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            heldKeys.delete(e.code);
+        });
+
+        document.querySelectorAll('.lane-pad-btn').forEach(btn => {
+            const lane = Number(btn.dataset.lane);
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                triggerLaneInput(lane);
+            });
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const lane = Math.min(3, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * 4)));
+            triggerLaneInput(lane);
+        });
+
+        setInterval(() => {
+            const d = new Date();
+            document.getElementById('hud-clock').textContent =
+                `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }, 1000);
+
+        refreshMapHeader();
+    </script>
+</body>
+</html>
